@@ -1,0 +1,85 @@
+services:
+  frontend:
+    container_name: ecommerce_frontend
+    build:
+      context: ../frontend
+      dockerfile: ../docker/frontend/Dockerfile
+    ports:
+      - "3000:3000"
+    volumes:
+      - ../frontend:/app
+      - node_modules_frontend:/app/node_modules
+      - frontend_next_cache:/app/.next
+    command: npm run dev
+    environment:
+      NEXT_PUBLIC_API_URL: "http://ecommerce_backend:5000/api/v1"
+      CHOKIDAR_USEPOLLING: "true"
+      WATCHPACK_POLLING: "true"
+    networks:
+      - ecommerce_net
+
+  backend:
+    container_name: ecommerce_backend
+    build:
+      context: ../backend
+      dockerfile: ../docker/backend/Dockerfile
+    env_file:
+      - ../backend/.env.development
+    ports:
+      - "5000:5000"
+    volumes:
+      - ../backend:/app
+      - node_modules_backend:/app/node_modules
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    command: sh ./wait-for-redis.sh npm run start:dev
+    networks:
+      - ecommerce_net
+
+  mysql:
+    container_name: ecommerce_mysql
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: 123456
+      MYSQL_DATABASE: ecommerce_platform
+      MYSQL_USER: ecommerce_user
+      MYSQL_PASSWORD: 123456
+    ports:
+      - "3307:3306"
+    volumes:
+      - ./mysql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - ecommerce_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-u", "root", "-p123456"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+    networks:
+      - ecommerce_net
+
+  redis:
+    container_name: redis
+    image: redis:alpine
+    ports:
+      - "6379:6379"
+    networks:
+      - ecommerce_net
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  ecommerce_mysql_data:
+  node_modules_frontend:
+  node_modules_backend:
+  frontend_next_cache:
+
+networks:
+  ecommerce_net:
+    driver: bridge

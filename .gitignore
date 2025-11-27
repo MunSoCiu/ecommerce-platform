@@ -1,0 +1,21 @@
+# Node
+node_modules/
+
+# NextJS build
+.next/
+out/
+
+# Env / Secrets
+.env
+.env.local
+.env.production
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# OS junk
+.DS_Store
+Thumbs.db
